@@ -1,0 +1,900 @@
+<!doctype html>
+<html lang="en" class="h-full">
+    <head>
+        <meta charset="UTF-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <title>Temp Upload</title>
+        <script src="tailwind.js"></script>
+        <script>
+            tailwind.config = {
+                theme: {
+                    extend: {
+                        fontFamily: {
+                            mono: ['"JetBrains Mono"', "monospace"],
+                            sans: ['"DM Sans"', "sans-serif"],
+                        },
+                        colors: {
+                            accent: "#00ff99",
+                            dark: "#0a0a0f",
+                            panel: "#111118",
+                            border: "#1e1e2e",
+                        },
+                        animation: {
+                            "pulse-slow": "pulse 3s ease-in-out infinite",
+                            "spin-slow": "spin 8s linear infinite",
+                        },
+                    },
+                },
+            };
+        </script>
+        <style>
+            textarea {
+                resize: none;
+                field-sizing: content;
+                min-height: 140px;
+                max-height: 320px;
+            }
+            textarea::-webkit-scrollbar {
+                width: 4px;
+            }
+            textarea::-webkit-scrollbar-track {
+                background: transparent;
+            }
+            textarea::-webkit-scrollbar-thumb {
+                background: #1e1e2e;
+                border-radius: 2px;
+            }
+        </style>
+    </head>
+    <body
+        class="bg-dark text-white font-sans min-h-full flex flex-col items-center justify-center p-4 selection:bg-accent selection:text-black"
+    >
+        <!-- Background grid -->
+        <div
+            class="fixed inset-0 pointer-events-none opacity-5"
+            style="
+                background-image:
+                    linear-gradient(#00ff99 1px, transparent 1px),
+                    linear-gradient(90deg, #00ff99 1px, transparent 1px);
+                background-size: 40px 40px;
+            "
+        ></div>
+
+        <div class="relative w-full max-w-lg z-10">
+            <!-- Header -->
+            <div class="mb-8 text-center">
+                <div class="inline-flex items-center gap-2 mb-2">
+                    <span
+                        class="w-2 h-2 rounded-full bg-accent animate-pulse-slow"
+                    ></span>
+                    <span
+                        class="font-mono text-xs text-accent tracking-widest uppercase"
+                        >Ephemeral Storage</span
+                    >
+                </div>
+                <h1 class="font-mono text-4xl font-bold tracking-tight">
+                    Temp <span class="text-accent">Upload</span>
+                </h1>
+                <p class="text-zinc-500 text-sm mt-1 font-light">
+                    Drop a file or paste text. Get a link. It vanishes.
+                </p>
+            </div>
+
+            <!-- Card -->
+            <div
+                class="bg-panel border border-border rounded-2xl overflow-hidden shadow-2xl shadow-black/50"
+            >
+                <!-- ── TABS ── -->
+                <div class="flex border-b border-border">
+                    <button
+                        id="tabFile"
+                        onclick="switchTab('file')"
+                        class="flex-1 font-mono text-xs py-3 tracking-wider uppercase transition-all border-b-2 border-accent text-accent"
+                    >
+                        ↑ File
+                    </button>
+                    <button
+                        id="tabText"
+                        onclick="switchTab('text')"
+                        class="flex-1 font-mono text-xs py-3 tracking-wider uppercase transition-all border-b-2 border-transparent text-zinc-500 hover:text-zinc-300"
+                    >
+                        ¶ Text
+                    </button>
+                </div>
+
+                <!-- ══ FILE TAB ══ -->
+                <div id="panelFile">
+                    <!-- Drop Zone -->
+                    <div
+                        id="dropzone"
+                        class="relative border-2 border-dashed border-border rounded-xl m-4 cursor-pointer transition-all duration-200 hover:border-accent/50 hover:bg-accent/5 group"
+                    >
+                        <input
+                            type="file"
+                            id="fileInput"
+                            class="absolute inset-0 opacity-0 cursor-pointer w-full h-full"
+                        />
+                        <div
+                            id="dropContent"
+                            class="flex flex-col items-center justify-center py-12 px-6 text-center pointer-events-none"
+                        >
+                            <div
+                                class="w-14 h-14 rounded-full border border-border flex items-center justify-center mb-4 group-hover:border-accent/50 transition-colors"
+                            >
+                                <svg
+                                    class="w-6 h-6 text-zinc-500 group-hover:text-accent transition-colors"
+                                    fill="none"
+                                    viewBox="0 0 24 24"
+                                    stroke="currentColor"
+                                    stroke-width="1.5"
+                                >
+                                    <path
+                                        stroke-linecap="round"
+                                        stroke-linejoin="round"
+                                        d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5m-13.5-9L12 3m0 0l4.5 4.5M12 3v13.5"
+                                    />
+                                </svg>
+                            </div>
+                            <p class="text-zinc-300 font-medium text-sm">
+                                Drop, <span class="text-accent">paste</span>, or
+                                <span class="text-accent">browse</span>
+                            </p>
+                            <p
+                                class="text-zinc-600 text-xs mt-1 font-mono"
+                                id="allowedTypes"
+                            >
+                                Loading...
+                            </p>
+                            <p
+                                class="text-zinc-600 text-xs font-mono"
+                                id="maxSize"
+                            >
+                                Max: loading...
+                            </p>
+                        </div>
+                    </div>
+
+                    <!-- Selected File Preview -->
+                    <div
+                        id="filePreview"
+                        class="hidden mx-4 mb-4 bg-dark border border-border rounded-xl p-3 flex items-center gap-3"
+                    >
+                        <div
+                            class="w-9 h-9 rounded-lg bg-accent/10 border border-accent/20 flex items-center justify-center flex-shrink-0"
+                        >
+                            <span
+                                id="fileExt"
+                                class="font-mono text-accent text-xs font-bold"
+                            ></span>
+                        </div>
+                        <div class="flex-1 min-w-0">
+                            <p
+                                class="text-sm font-medium truncate"
+                                id="fileName"
+                            ></p>
+                            <p
+                                class="text-xs text-zinc-500 font-mono"
+                                id="fileSize"
+                            ></p>
+                        </div>
+                        <button
+                            onclick="clearFile()"
+                            class="text-zinc-600 hover:text-red-400 transition-colors flex-shrink-0"
+                        >
+                            <svg
+                                class="w-4 h-4"
+                                fill="none"
+                                viewBox="0 0 24 24"
+                                stroke="currentColor"
+                            >
+                                <path
+                                    stroke-linecap="round"
+                                    stroke-linejoin="round"
+                                    stroke-width="2"
+                                    d="M6 18L18 6M6 6l12 12"
+                                />
+                            </svg>
+                        </button>
+                    </div>
+
+                    <!-- Expiry -->
+                    <div class="px-4 pb-4">
+                        <div class="flex items-center justify-between mb-2">
+                            <label
+                                class="text-xs font-mono text-zinc-400 uppercase tracking-wider"
+                                >Expiry Duration</label
+                            >
+                            <span
+                                class="text-xs font-mono text-accent"
+                                id="expireLabel"
+                                >30m</span
+                            >
+                        </div>
+                        <input
+                            type="range"
+                            id="expireSlider"
+                            min="5"
+                            max="60"
+                            value="30"
+                            step="5"
+                            class="w-full h-1 rounded-full appearance-none cursor-pointer bg-border accent-accent"
+                        />
+                        <div class="flex justify-between mt-1">
+                            <span
+                                class="text-xs font-mono text-zinc-600"
+                                id="minLabel"
+                                >5m</span
+                            >
+                            <span
+                                class="text-xs font-mono text-zinc-600"
+                                id="maxLabel"
+                                >60m</span
+                            >
+                        </div>
+                    </div>
+
+                    <!-- Progress Bar -->
+                    <div id="progressWrap" class="hidden px-4 pb-4">
+                        <div class="flex justify-between mb-1">
+                            <span class="text-xs font-mono text-zinc-400"
+                                >Uploading</span
+                            >
+                            <span
+                                class="text-xs font-mono text-accent"
+                                id="progressPct"
+                                >0%</span
+                            >
+                        </div>
+                        <div class="h-1 bg-border rounded-full overflow-hidden">
+                            <div
+                                id="progressBar"
+                                class="h-full bg-accent rounded-full transition-all duration-150"
+                                style="width: 0%"
+                            ></div>
+                        </div>
+                    </div>
+
+                    <!-- Upload Button -->
+                    <div class="px-4 pb-4">
+                        <button
+                            id="uploadBtn"
+                            onclick="startUpload()"
+                            class="w-full bg-accent text-black font-mono font-bold text-sm py-3 rounded-xl transition-all duration-200 hover:brightness-110 active:scale-[0.98] disabled:opacity-40 disabled:cursor-not-allowed disabled:scale-100"
+                        >
+                            Upload File
+                        </button>
+                    </div>
+                </div>
+
+                <!-- ══ TEXT TAB ══ -->
+                <div id="panelText" class="hidden">
+                    <!-- Textarea -->
+                    <div class="mx-4 mt-4">
+                        <label
+                            class="text-xs font-mono text-zinc-500 uppercase tracking-wider mb-1 block"
+                            >Content</label
+                        >
+                        <textarea
+                            id="textContent"
+                            placeholder="Paste or type your text here…"
+                            class="w-full bg-dark border border-border rounded-xl px-3 py-2.5 text-sm font-mono text-zinc-300 placeholder-zinc-700 focus:outline-none focus:border-accent/50 transition-colors leading-relaxed"
+                        ></textarea>
+                        <div class="flex justify-between mt-1">
+                            <span
+                                class="text-xs font-mono text-zinc-600"
+                                id="charCount"
+                                >0 chars</span
+                            >
+                            <span class="text-xs font-mono text-zinc-700"
+                                >saved as .txt</span
+                            >
+                        </div>
+                    </div>
+
+                    <!-- Expiry -->
+                    <div class="px-4 pb-4 mt-3">
+                        <div class="flex items-center justify-between mb-2">
+                            <label
+                                class="text-xs font-mono text-zinc-400 uppercase tracking-wider"
+                                >Expiry Duration</label
+                            >
+                            <span
+                                class="text-xs font-mono text-accent"
+                                id="expireLabelText"
+                                >30m</span
+                            >
+                        </div>
+                        <input
+                            type="range"
+                            id="expireSliderText"
+                            min="5"
+                            max="60"
+                            value="30"
+                            step="5"
+                            class="w-full h-1 rounded-full appearance-none cursor-pointer bg-border accent-accent"
+                        />
+                        <div class="flex justify-between mt-1">
+                            <span
+                                class="text-xs font-mono text-zinc-600"
+                                id="minLabelText"
+                                >5m</span
+                            >
+                            <span
+                                class="text-xs font-mono text-zinc-600"
+                                id="maxLabelText"
+                                >60m</span
+                            >
+                        </div>
+                    </div>
+
+                    <!-- Paste Button -->
+                    <div class="px-4 pb-4">
+                        <button
+                            id="pasteBtn"
+                            onclick="startPaste()"
+                            class="w-full bg-accent text-black font-mono font-bold text-sm py-3 rounded-xl transition-all duration-200 hover:brightness-110 active:scale-[0.98] disabled:opacity-40 disabled:cursor-not-allowed disabled:scale-100"
+                        >
+                            Share Text
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Result Card -->
+            <div
+                id="resultCard"
+                class="hidden mt-4 bg-panel border border-accent/30 rounded-2xl p-5 shadow-xl shadow-accent/5"
+            >
+                <div class="flex items-center gap-2 mb-4">
+                    <span class="w-2 h-2 bg-accent rounded-full"></span>
+                    <span
+                        class="font-mono text-xs text-accent tracking-wider uppercase"
+                        id="resultLabel"
+                        >File Ready</span
+                    >
+                </div>
+
+                <div class="space-y-3">
+                    <!-- Download Link -->
+                    <div>
+                        <p
+                            class="text-xs font-mono text-zinc-500 mb-1 uppercase tracking-wider"
+                        >
+                            Link
+                        </p>
+                        <div class="flex gap-2">
+                            <input
+                                id="downloadUrl"
+                                readonly
+                                class="flex-1 bg-dark border border-border rounded-lg px-3 py-2 text-xs font-mono text-zinc-300 focus:outline-none truncate"
+                            />
+                            <button
+                                onclick="copyField('downloadUrl', this)"
+                                class="bg-dark border border-border rounded-lg px-3 py-2 text-xs font-mono text-zinc-400 hover:text-accent hover:border-accent/50 transition-all whitespace-nowrap"
+                            >
+                                Copy
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- ID badge -->
+                    <div class="flex items-center gap-3">
+                        <div class="flex items-center gap-2">
+                            <span class="text-xs font-mono text-zinc-500"
+                                >ID</span
+                            >
+                            <span
+                                class="font-mono text-lg font-bold text-accent tracking-widest"
+                                id="resultId"
+                                >—</span
+                            >
+                        </div>
+                        <div class="flex-1 border-t border-border"></div>
+                        <span
+                            class="text-xs font-mono text-amber-400"
+                            id="expiresIn"
+                        ></span>
+                    </div>
+
+                    <!-- Delete Link -->
+                    <div>
+                        <p
+                            class="text-xs font-mono text-zinc-500 mb-1 uppercase tracking-wider"
+                        >
+                            Delete Link
+                            <span class="text-red-500/60">(keep private)</span>
+                        </p>
+                        <div class="flex gap-2">
+                            <input
+                                id="deleteUrl"
+                                readonly
+                                class="flex-1 bg-dark border border-border rounded-lg px-3 py-2 text-xs font-mono text-zinc-300 focus:outline-none truncate"
+                            />
+                            <button
+                                onclick="copyField('deleteUrl', this)"
+                                class="bg-dark border border-border rounded-lg px-3 py-2 text-xs font-mono text-zinc-400 hover:text-accent hover:border-accent/50 transition-all whitespace-nowrap"
+                            >
+                                Copy
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Actions -->
+                    <button
+                        onclick="deleteFile()"
+                        class="w-full mt-1 border border-red-500/30 text-red-400 font-mono text-xs py-2 rounded-xl hover:bg-red-500/10 hover:border-red-500/60 transition-all"
+                    >
+                        Delete Now
+                    </button>
+                    <button
+                        onclick="resetUI()"
+                        class="w-full border border-border text-zinc-400 font-mono text-xs py-2 rounded-xl hover:border-zinc-600 hover:text-white transition-all"
+                    >
+                        Upload Another
+                    </button>
+                </div>
+            </div>
+
+            <!-- Recent Files -->
+            <div id="recentPanel" class="hidden mt-4">
+                <div class="flex items-center gap-2 mb-2">
+                    <span class="w-1.5 h-1.5 rounded-full bg-zinc-600"></span>
+                    <span
+                        class="font-mono text-xs text-zinc-500 tracking-widest uppercase"
+                        >Recent Uploads</span
+                    >
+                </div>
+                <div id="recentList" class="space-y-1.5"></div>
+            </div>
+
+            <!-- Error -->
+            <div
+                id="errorMsg"
+                class="hidden mt-4 bg-red-950/30 border border-red-500/30 rounded-xl px-4 py-3 text-red-400 font-mono text-xs"
+            ></div>
+        </div>
+
+        <script>
+            let config = {
+                maxSizeMb: 20,
+                allowedTypes: [],
+                minExpireMinutes: 5,
+                maxExpireMinutes: 60,
+                defaultExpireMinutes: 30,
+            };
+            let selectedFile = null;
+            let currentDeleteUrl = null;
+            let activeTab = "file";
+
+            // ── Tab switching ─────────────────────────────────────────────────
+            function switchTab(tab) {
+                activeTab = tab;
+                const isFile = tab === "file";
+                document
+                    .getElementById("panelFile")
+                    .classList.toggle("hidden", !isFile);
+                document
+                    .getElementById("panelText")
+                    .classList.toggle("hidden", isFile);
+
+                const tFile = document.getElementById("tabFile");
+                const tText = document.getElementById("tabText");
+
+                tFile.classList.toggle("border-accent", isFile);
+                tFile.classList.toggle("text-accent", isFile);
+                tFile.classList.toggle("border-transparent", !isFile);
+                tFile.classList.toggle("text-zinc-500", !isFile);
+
+                tText.classList.toggle("border-accent", !isFile);
+                tText.classList.toggle("text-accent", !isFile);
+                tText.classList.toggle("border-transparent", isFile);
+                tText.classList.toggle("text-zinc-500", isFile);
+
+                document.getElementById("errorMsg").classList.add("hidden");
+            }
+
+            // ── Config ────────────────────────────────────────────────────────
+            async function loadConfig() {
+                try {
+                    const r = await fetch("/config");
+                    config = await r.json();
+                } catch {}
+                document.getElementById("allowedTypes").textContent =
+                    config.allowedTypes.join(", ").toUpperCase();
+                document.getElementById("maxSize").textContent =
+                    `Max: ${config.maxSizeMb}MB`;
+
+                const syncSlider = (sliderId, labelId, minId, maxId) => {
+                    const s = document.getElementById(sliderId);
+                    s.min = config.minExpireMinutes;
+                    s.max = config.maxExpireMinutes;
+                    s.value = config.defaultExpireMinutes;
+                    document.getElementById(minId).textContent =
+                        config.minExpireMinutes + "m";
+                    document.getElementById(maxId).textContent =
+                        config.maxExpireMinutes + "m";
+                    document.getElementById(labelId).textContent =
+                        config.defaultExpireMinutes + "m";
+                };
+                syncSlider(
+                    "expireSlider",
+                    "expireLabel",
+                    "minLabel",
+                    "maxLabel",
+                );
+                syncSlider(
+                    "expireSliderText",
+                    "expireLabelText",
+                    "minLabelText",
+                    "maxLabelText",
+                );
+            }
+            loadConfig();
+
+            document
+                .getElementById("expireSlider")
+                .addEventListener("input", function () {
+                    document.getElementById("expireLabel").textContent =
+                        this.value + "m";
+                });
+            document
+                .getElementById("expireSliderText")
+                .addEventListener("input", function () {
+                    document.getElementById("expireLabelText").textContent =
+                        this.value + "m";
+                });
+
+            // Char counter
+            document
+                .getElementById("textContent")
+                .addEventListener("input", function () {
+                    document.getElementById("charCount").textContent =
+                        this.value.length.toLocaleString() + " chars";
+                });
+
+            // ── File handling ─────────────────────────────────────────────────
+            const fileInput = document.getElementById("fileInput");
+            fileInput.addEventListener("change", () => {
+                if (fileInput.files[0]) setFile(fileInput.files[0]);
+            });
+
+            const dropzone = document.getElementById("dropzone");
+            dropzone.addEventListener("dragover", (e) => {
+                e.preventDefault();
+                dropzone.classList.add("border-accent/60", "bg-accent/5");
+            });
+            dropzone.addEventListener("dragleave", () =>
+                dropzone.classList.remove("border-accent/60", "bg-accent/5"),
+            );
+            dropzone.addEventListener("drop", (e) => {
+                e.preventDefault();
+                dropzone.classList.remove("border-accent/60", "bg-accent/5");
+                if (e.dataTransfer.files[0]) setFile(e.dataTransfer.files[0]);
+            });
+
+            function setFile(f) {
+                const ext = "." + f.name.split(".").pop().toLowerCase();
+                if (!config.allowedTypes.includes(ext)) {
+                    showError(`File type "${ext}" is not allowed.`);
+                    return;
+                }
+                if (f.size > config.maxSizeMb * 1024 * 1024) {
+                    showError(`File exceeds ${config.maxSizeMb}MB limit.`);
+                    return;
+                }
+                selectedFile = f;
+                document.getElementById("fileExt").textContent = ext
+                    .replace(".", "")
+                    .toUpperCase();
+                document.getElementById("fileName").textContent = f.name;
+                document.getElementById("fileSize").textContent = formatBytes(
+                    f.size,
+                );
+                document
+                    .getElementById("filePreview")
+                    .classList.remove("hidden");
+                document.getElementById("filePreview").classList.add("flex");
+                document.getElementById("errorMsg").classList.add("hidden");
+            }
+
+            function clearFile() {
+                selectedFile = null;
+                fileInput.value = "";
+                document.getElementById("filePreview").classList.add("hidden");
+                document.getElementById("filePreview").classList.remove("flex");
+            }
+
+            function formatBytes(b) {
+                if (b < 1024) return b + " B";
+                if (b < 1048576) return (b / 1024).toFixed(1) + " KB";
+                return (b / 1048576).toFixed(2) + " MB";
+            }
+
+            function showError(msg) {
+                const el = document.getElementById("errorMsg");
+                el.textContent = "⚠ " + msg;
+                el.classList.remove("hidden");
+            }
+
+            // ── Upload (file) ─────────────────────────────────────────────────
+            function startUpload() {
+                if (!selectedFile) {
+                    showError("Please select a file first.");
+                    return;
+                }
+                const fname = selectedFile.name;
+                const btn = document.getElementById("uploadBtn");
+                btn.disabled = true;
+                document
+                    .getElementById("progressWrap")
+                    .classList.remove("hidden");
+                document.getElementById("errorMsg").classList.add("hidden");
+
+                const fd = new FormData();
+                fd.append("file", selectedFile);
+                fd.append(
+                    "expireMinutes",
+                    document.getElementById("expireSlider").value,
+                );
+
+                const xhr = new XMLHttpRequest();
+                xhr.open("POST", "/upload");
+                xhr.upload.onprogress = (e) => {
+                    if (e.lengthComputable) {
+                        const pct = Math.round((e.loaded / e.total) * 100);
+                        document.getElementById("progressBar").style.width =
+                            pct + "%";
+                        document.getElementById("progressPct").textContent =
+                            pct + "%";
+                    }
+                };
+                xhr.onload = () => {
+                    btn.disabled = false;
+                    document
+                        .getElementById("progressWrap")
+                        .classList.add("hidden");
+                    if (xhr.status === 200) {
+                        const data = JSON.parse(xhr.responseText);
+                        showResult(data, fname, "File Ready");
+                        clearFile();
+                        addRecent(data, fname);
+                    } else {
+                        try {
+                            showError(JSON.parse(xhr.responseText).error);
+                        } catch {
+                            showError("Upload failed.");
+                        }
+                    }
+                };
+                xhr.onerror = () => {
+                    btn.disabled = false;
+                    showError("Network error during upload.");
+                };
+                xhr.send(fd);
+            }
+
+            // ── Upload (text paste) ───────────────────────────────────────────
+            async function startPaste() {
+                const text = document.getElementById("textContent").value;
+                if (!text.trim()) {
+                    showError("Text cannot be empty.");
+                    return;
+                }
+
+                const btn = document.getElementById("pasteBtn");
+                btn.disabled = true;
+                btn.textContent = "Sharing…";
+                document.getElementById("errorMsg").classList.add("hidden");
+
+                try {
+                    const r = await fetch("/paste", {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({
+                            text,
+                            expireMinutes: parseInt(
+                                document.getElementById("expireSliderText")
+                                    .value,
+                            ),
+                        }),
+                    });
+                    const data = await r.json();
+                    if (r.ok) {
+                        showResult(data, "paste.txt", "Text Ready");
+                        addRecent(data, "paste.txt");
+                        document.getElementById("textContent").value = "";
+                        document.getElementById("charCount").textContent =
+                            "0 chars";
+                    } else {
+                        showError(data.error || "Failed to share text.");
+                    }
+                } catch {
+                    showError("Network error.");
+                } finally {
+                    btn.disabled = false;
+                    btn.textContent = "Share Text";
+                }
+            }
+
+            // ── Show result ───────────────────────────────────────────────────
+            function showResult(data, fname, label) {
+                currentDeleteUrl = data.deleteUrl;
+                document.getElementById("downloadUrl").value = data.downloadUrl;
+                document.getElementById("deleteUrl").value = data.deleteUrl;
+
+                // Extract 5-digit ID from URL
+                const id = data.downloadUrl.split("/").pop();
+                document.getElementById("resultId").textContent = id;
+                document.getElementById("resultLabel").textContent = label;
+
+                const remaining = Math.round(
+                    (data.expiresAt - Date.now()) / 60000,
+                );
+                document.getElementById("expiresIn").textContent =
+                    remaining + " min";
+                document
+                    .getElementById("resultCard")
+                    .classList.remove("hidden");
+            }
+
+            function copyField(id, btn) {
+                navigator.clipboard.writeText(
+                    document.getElementById(id).value,
+                );
+                const orig = btn.textContent;
+                btn.textContent = "Copied!";
+                btn.classList.add("text-accent");
+                setTimeout(() => {
+                    btn.textContent = orig;
+                    btn.classList.remove("text-accent");
+                }, 1500);
+            }
+
+            async function deleteFile() {
+                if (!currentDeleteUrl) return;
+                if (!confirm("Delete this file permanently?")) return;
+                try {
+                    const r = await fetch(currentDeleteUrl, {
+                        method: "DELETE",
+                    });
+                    if (r.ok) {
+                        resetUI();
+                        showError("File deleted successfully.");
+                    } else showError("Could not delete file.");
+                } catch {
+                    showError("Network error.");
+                }
+            }
+
+            function resetUI() {
+                currentDeleteUrl = null;
+                document.getElementById("resultCard").classList.add("hidden");
+                document.getElementById("errorMsg").classList.add("hidden");
+                document.getElementById("progressBar").style.width = "0%";
+                document.getElementById("progressPct").textContent = "0%";
+                clearFile();
+            }
+
+            // ── Paste (clipboard) support ─────────────────────────────────────
+            document.addEventListener("paste", (e) => {
+                if (activeTab !== "file") return; // text tab has its own textarea
+                const items = e.clipboardData && e.clipboardData.items;
+                if (!items) return;
+                for (const item of items) {
+                    if (item.kind === "file") {
+                        const f = item.getAsFile();
+                        if (f) {
+                            setFile(f);
+                            break;
+                        }
+                    }
+                }
+            });
+
+            // ── Recent files ──────────────────────────────────────────────────
+            const RECENT_KEY = "tempupload_recent";
+
+            function loadRecent() {
+                try {
+                    return JSON.parse(localStorage.getItem(RECENT_KEY)) || [];
+                } catch {
+                    return [];
+                }
+            }
+            function saveRecent(list) {
+                localStorage.setItem(RECENT_KEY, JSON.stringify(list));
+            }
+            function pruneExpired(list) {
+                return list.filter((e) => e.expiresAt > Date.now());
+            }
+
+            function addRecent(data, fileName) {
+                let list = pruneExpired(loadRecent());
+                list = list.filter((e) => e.downloadUrl !== data.downloadUrl);
+                list.unshift({
+                    fileName,
+                    downloadUrl: data.downloadUrl,
+                    deleteUrl: data.deleteUrl,
+                    expiresAt: data.expiresAt,
+                });
+                if (list.length > 20) list = list.slice(0, 20);
+                saveRecent(list);
+                renderRecent();
+            }
+
+            function removeRecent(downloadUrl) {
+                let list = pruneExpired(loadRecent());
+                list = list.filter((e) => e.downloadUrl !== downloadUrl);
+                saveRecent(list);
+                renderRecent();
+            }
+
+            function renderRecent() {
+                const list = pruneExpired(loadRecent());
+                saveRecent(list);
+                const panel = document.getElementById("recentPanel");
+                const container = document.getElementById("recentList");
+                if (list.length === 0) {
+                    panel.classList.add("hidden");
+                    return;
+                }
+                panel.classList.remove("hidden");
+                container.innerHTML = list
+                    .map((e) => {
+                        const minsLeft = Math.max(
+                            0,
+                            Math.round((e.expiresAt - Date.now()) / 60000),
+                        );
+                        const name = e.fileName || "Unnamed file";
+                        const ext = name.includes(".")
+                            ? name.split(".").pop().toUpperCase().slice(0, 5)
+                            : "FILE";
+                        const shortName =
+                            name.length > 24 ? name.slice(0, 21) + "…" : name;
+                        const id = e.downloadUrl.split("/").pop();
+                        const isTxt = ext === "TXT";
+                        return (
+                            '<div class="flex items-center gap-2 bg-panel border border-border rounded-xl px-3 py-2">' +
+                            `<span class="font-mono text-xs font-bold rounded px-1.5 py-0.5 flex-shrink-0 ${isTxt ? "text-sky-400 bg-sky-400/10 border border-sky-400/20" : "text-accent bg-accent/10 border border-accent/20"}">` +
+                            ext +
+                            "</span>" +
+                            `<span class="font-mono text-zinc-400 text-xs flex-1 truncate" title="${name}">${shortName}</span>` +
+                            `<span class="font-mono text-zinc-600 text-xs whitespace-nowrap">#${id}</span>` +
+                            `<span class="font-mono text-amber-500/70 text-xs whitespace-nowrap">${minsLeft}m</span>` +
+                            `<button onclick="copyRecentLink('${encodeURIComponent(e.downloadUrl)}', this)" class="font-mono text-xs text-zinc-400 hover:text-accent border border-border hover:border-accent/50 rounded-lg px-2 py-1 transition-all whitespace-nowrap">Copy</button>` +
+                            `<button onclick="deleteRecent('${encodeURIComponent(e.downloadUrl)}','${encodeURIComponent(e.deleteUrl)}')" class="font-mono text-xs text-red-500/60 hover:text-red-400 border border-border hover:border-red-500/40 rounded-lg px-2 py-1 transition-all">Del</button>` +
+                            "</div>"
+                        );
+                    })
+                    .join("");
+            }
+
+            function copyRecentLink(encUrl, btn) {
+                navigator.clipboard.writeText(decodeURIComponent(encUrl));
+                const orig = btn.textContent;
+                btn.textContent = "Copied!";
+                btn.classList.add("text-accent");
+                setTimeout(() => {
+                    btn.textContent = orig;
+                    btn.classList.remove("text-accent");
+                }, 1500);
+            }
+
+            async function deleteRecent(encDownload, encDelete) {
+                if (!confirm("Delete this file permanently?")) return;
+                try {
+                    const r = await fetch(decodeURIComponent(encDelete), {
+                        method: "DELETE",
+                    });
+                    if (r.ok || r.status === 404)
+                        removeRecent(decodeURIComponent(encDownload));
+                    else showError("Could not delete file.");
+                } catch {
+                    showError("Network error.");
+                }
+            }
+
+            renderRecent();
+        </script>
+    </body>
+</html>
